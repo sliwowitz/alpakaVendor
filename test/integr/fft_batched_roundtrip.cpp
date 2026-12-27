@@ -215,3 +215,21 @@ TEMPLATE_LIST_TEST_CASE(
             });
     }
 }
+
+TEMPLATE_LIST_TEST_CASE("cuFFT rejects a misaligned real field before execution", "[integr][fft][cufft]", TestBackends)
+{
+    using namespace alpaka::fft;
+    auto device = getDevice(getDeviceExecutorOrSkipTest(TestType::makeDict()));
+    if constexpr(isFftBackendEnabledForDevice(device) && std::same_as<ALPAKA_TYPEOF(device.getApi()), alpaka::api::Cuda>)
+    {
+        auto queue = device.makeQueue();
+        constexpr uint32_t n = 8u;
+        auto field = alpaka::fft::onHost::allocUnified<float>(device, n + 1u);
+        auto spectrum = alpaka::fft::onHost::allocUnified<alpaka::math::Complex<float>>(device, r2cComplexExtent(n));
+        auto shifted = alpaka::makeView(queue.getApi(), field.data() + 1, alpaka::Vec{n});
+        auto forward = alpaka::fft::onHost::PlanBuilder<float>{n}.r2c().build(device);
+        auto backward = alpaka::fft::onHost::PlanBuilder<float>{n}.c2r().build(device);
+        CHECK_THROWS_AS(alpaka::fft::onHost::executeForward(queue, forward, shifted, spectrum), std::invalid_argument);
+        CHECK_THROWS_AS(alpaka::fft::onHost::executeBackward(queue, backward, spectrum, shifted), std::invalid_argument);
+    }
+}
