@@ -239,6 +239,16 @@ namespace alpaka::fft::onHost
             return makePlanFromQueue(queue);
         }
 
+        /** Create a backend-specific plan on the caller's queue.
+         *
+         * The queue selects the device and the backend, and the plan is bound to it at creation. The name
+         * differs from build(), because the device concept is not evaluated on a queue.
+         */
+        [[nodiscard]] auto buildOn(alpaka::onHost::internal::concepts::Queue auto& queue) const
+        {
+            return makePlanFromQueue(queue);
+        }
+
     private:
         [[nodiscard]] auto makePlanFromQueue(alpaka::onHost::internal::concepts::Queue auto& queue) const
         {
