@@ -542,3 +542,24 @@ TEMPLATE_LIST_TEST_CASE("PlanBuilder R2C asymmetric byte distances", "[unit][pla
         CHECK(plan.layout().inDistance < plan.layout().outDistance);
     }
 }
+
+TEMPLATE_LIST_TEST_CASE("PlanBuilder builds a plan on the supplied queue", "[unit][plan][methods]", TestBackends)
+{
+    auto device = getDevice(getDeviceExecutorOrSkipTest(TestType::makeDict()));
+    if constexpr(isFftBackendEnabledForDevice(device))
+    {
+        using namespace alpaka::fft;
+        using Complex = alpaka::math::Complex<float>;
+        auto queue = device.makeQueue(alpaka::queueKind::nonBlocking);
+        auto plan = alpaka::fft::onHost::PlanBuilder<Complex>{8u}.c2c().batch(2u).buildOn(queue);
+        CHECK(plan.layout().batch == 2u);
+        auto in = alpaka::fft::onHost::allocUnified<Complex>(device, 16u);
+        auto out = alpaka::fft::onHost::allocUnified<Complex>(device, 16u);
+        for(unsigned i = 0u; i < 16u; ++i)
+            in.data()[i] = Complex{1.0f, 0.0f};
+        alpaka::fft::onHost::executeForward(queue, plan, in, out);
+        alpaka::onHost::wait(queue);
+        CHECK(out.data()[0].real() == Catch::Approx(8.0f));
+        CHECK(out.data()[8].real() == Catch::Approx(8.0f));
+    }
+}
