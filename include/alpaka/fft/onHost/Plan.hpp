@@ -63,6 +63,12 @@ namespace alpaka::fft::onHost
             return m_impl->workspaceBytes();
         }
 
+        /** How many executions of this plan have not completed on their queues. */
+        [[nodiscard]] std::size_t pendingCompletions() const
+        {
+            return m_impl->pendingCompletions();
+        }
+
         /** Bind user-managed workspace to this plan.
          *
          * The storage must remain valid for every later execution that uses this plan. Rebinding replaces the
