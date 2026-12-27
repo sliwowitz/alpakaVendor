@@ -7,6 +7,7 @@
 
 #include "alpaka/fft/internal/api/config.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -282,6 +283,17 @@ namespace alpaka::fft::internal
             auto* rawInPtr = removeCvPtr(in.data());
             auto* rawOutPtr = removeCvPtr(out.data());
             using QueueNative = decltype(queue.getNativeHandle());
+            if constexpr(!ComplexScalar<T_Value>)
+            {
+                /* cuFFT refuses the execution, not the plan, when a real field starts at another address, so
+                 * the refusal is stated here with its reason. */
+                auto const* real = direction == Direction::forward ? static_cast<void const*>(rawInPtr)
+                                                                   : static_cast<void const*>(rawOutPtr);
+                validate(
+                    reinterpret_cast<std::uintptr_t>(real) % sizeof(typename traits::complex_type) == 0u,
+                    "cuFFT reads a real field that starts at a multiple of the size of its complex value, and this "
+                    "field does not.");
+            }
             if constexpr(ComplexScalar<T_Value>)
             {
                 queue.enqueueNativeFn(
